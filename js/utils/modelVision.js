@@ -14,6 +14,9 @@
 // community model name like "qwen2-vl-7b-instruct"). Deliberately broad - a
 // false positive just shows an attach button that a provider then ignores or
 // errors on; a false negative silently hides a feature that would have worked.
+// Inferway's uncensored Qwen lineups are text-only, so `qwen4` is excluded
+// from the vision hint below (the bare `qwen` branch is not a vision hint at
+// all - only the `qwen-vl`/`qwen3`-family VL variants count).
 const VISION_HINTS = /vision|gpt-4o|gpt-4\.1|gpt-4\.5|gpt-5|chatgpt-4o|gpt-image|\bo1\b|\bo3\b|\bo4\b|claude-3|claude-4|claude-5|claude-opus-4|claude-sonnet-4|claude-haiku-4|gemini|llava|bakllava|moondream|minicpm-v|qwen.{0,3}-?vl|qwen3|pixtral|llama-4|phi-4|grok-4|grok-2|internvl|cogvlm|yi-vl/i;
 
 // Known models that would otherwise match too loosely, or that are text-only

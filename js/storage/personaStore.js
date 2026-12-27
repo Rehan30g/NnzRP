@@ -1,13 +1,17 @@
 /* js/storage/personaStore.js - User Player Persona Storage */
 import { db } from './db.js';
+import { normalizeAvatarUrl } from '../utils/sanitize.js';
 
 export class PersonaStore {
   static async getAll() {
-    return await db.getAll('personas');
+    const all = await db.getAll('personas');
+    return all.map((p) => (p && typeof p.avatar === 'string' ? { ...p, avatar: normalizeAvatarUrl(p.avatar) } : p));
   }
 
   static async getById(id) {
-    return await db.get('personas', id);
+    const persona = await db.get('personas', id);
+    if (persona && typeof persona.avatar === 'string') persona.avatar = normalizeAvatarUrl(persona.avatar);
+    return persona;
   }
 
   static async getDefault() {
@@ -32,6 +36,7 @@ export class PersonaStore {
 
     const payload = {
       ...personaData,
+      avatar: normalizeAvatarUrl(personaData.avatar),
       id,
       updatedAt: now,
       createdAt: personaData.createdAt || now

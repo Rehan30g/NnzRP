@@ -178,10 +178,10 @@ export class ProxiesView {
     const isEdit = !!proxy;
     const data = proxy || {
       name: '',
-      provider: 'openrouter',
-      baseUrl: 'https://openrouter.ai/api/v1',
+      provider: 'custom',
+      baseUrl: 'https://api.inferway.ai/v1',
       apiKey: '',
-      selectedModel: 'anthropic/claude-3.5-sonnet',
+      selectedModel: 'qwen/qwen4-35b-a3b-uncensored',
       isDefault: false
     };
 
@@ -201,11 +201,11 @@ export class ProxiesView {
               id: 'proxy-provider',
               value: data.provider,
               options: [
+                { value: 'custom', label: 'Inferway', hint: 'OpenAI-compatible endpoint' },
                 { value: 'openrouter', label: 'OpenRouter', hint: 'Multi-model router' },
                 { value: 'gemini', label: 'Google Gemini', hint: 'generateContent API' },
                 { value: 'openai', label: 'OpenAI Direct', hint: 'Chat Completions API' },
-                { value: 'anthropic', label: 'Anthropic Claude', hint: '/v1/messages API' },
-                { value: 'custom', label: 'Custom / Ollama Local', hint: 'Any OpenAI-compatible endpoint' }
+                { value: 'anthropic', label: 'Anthropic Claude', hint: '/v1/messages API' }
               ]
             })}
           </div>

@@ -1,14 +1,19 @@
 /* js/storage/characterStore.js - AI Character Storage CRUD */
 import { db } from './db.js';
+import { normalizeAvatarUrl } from '../utils/sanitize.js';
 
 export class CharacterStore {
   static async getAll() {
     const all = await db.getAll('characters');
-    return all.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    return all
+      .map((c) => (c && typeof c.avatar === 'string' ? { ...c, avatar: normalizeAvatarUrl(c.avatar) } : c))
+      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   }
 
   static async getById(id) {
-    return await db.get('characters', id);
+    const char = await db.get('characters', id);
+    if (char && typeof char.avatar === 'string') char.avatar = normalizeAvatarUrl(char.avatar);
+    return char;
   }
 
   static async save(characterData) {
@@ -16,6 +21,7 @@ export class CharacterStore {
     const id = characterData.id || `char-${now}-${Math.random().toString(36).substr(2, 5)}`;
     const payload = {
       ...characterData,
+      avatar: normalizeAvatarUrl(characterData.avatar),
       id,
       updatedAt: now,
       createdAt: characterData.createdAt || now

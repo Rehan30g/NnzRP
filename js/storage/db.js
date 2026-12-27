@@ -1,5 +1,6 @@
 /* js/storage/db.js - Native IndexedDB Storage (Zero External Dependencies) */
 import { APP_CONFIG } from '../config.js';
+import { normalizeAvatarUrl, isInferwayEndpoint } from '../utils/sanitize.js';
 
 class NativeDB {
   constructor(dbName = 'AetheriaRoleplayDB_v2', version = 1) {
@@ -121,6 +122,19 @@ export const db = new NativeDB();
 export async function initDatabase() {
   await db.open();
 
+  // One-time repair of already-stored GitHub /blob/ avatar URLs: records
+  // saved before avatar normalization existed still hold the HTML-preview
+  // URL, which fails to load as an image. Rewrite them in place once.
+  for (const storeName of ['characters', 'personas']) {
+    const rows = await db.getAll(storeName);
+    for (const row of rows) {
+      if (row && typeof row.avatar === 'string' && normalizeAvatarUrl(row.avatar) !== row.avatar) {
+        row.avatar = normalizeAvatarUrl(row.avatar);
+        await db.put(storeName, row);
+      }
+    }
+  }
+
   const charCount = await db.count('characters');
   if (charCount === 0) {
     console.log('Seeding initial sample characters...');
@@ -145,11 +159,50 @@ export async function initDatabase() {
 
   const proxyCount = await db.count('proxies');
   if (proxyCount === 0) {
-    for (const proxy of APP_CONFIG.DEFAULT_PROXIES) {
-      await db.put('proxies', {
-        ...proxy,
-        createdAt: Date.now()
-      });
+    // Seed only Inferway as the default; the rest of DEFAULT_PROXIES are
+    // seeded on the next boot via the promotion branch below, so a fresh
+    // install never ends up with two isDefault:true rows.
+    const inferwaySeed = APP_CONFIG.DEFAULT_PROXIES.find((p) => p.id === 'inferway-default');
+    await db.put('proxies', { ...inferwaySeed, isDefault: true, createdAt: Date.now() });
+  } else {
+    // Seed any DEFAULT_PROXIES entries that are missing (e.g. the ones the
+    // first-boot Inferway-only seeding skipped), preserving anything the
+    // user already saved. Skip the Inferway seed when an Inferway proxy
+    // already exists under a different id, or it would be duplicated.
+    const proxies = await db.getAll('proxies');
+    const inferwaySeed = APP_CONFIG.DEFAULT_PROXIES.find((p) => p.id === 'inferway-default');
+    const existingInferway = proxies.find(
+      (p) => p.id === inferwaySeed.id || isInferwayEndpoint(p.baseUrl)
+    );
+    for (const seed of APP_CONFIG.DEFAULT_PROXIES) {
+      if (seed.id === inferwaySeed.id && existingInferway) continue;
+      if (!proxies.some((p) => p.id === seed.id)) {
+        await db.put('proxies', { ...seed, isDefault: false, createdAt: Date.now() });
+      }
+    }
+    // An explicit default chosen by the user (Activate / Set as Active
+    // Default) is never overridden at boot. Only when nothing is flagged
+    // do we fall back to Inferway, so a fresh install never silently lands
+    // on OpenRouter / Claude. When several rows are flagged (legacy state
+    // from an older promotion pass), keep exactly one: the keyed one if
+    // there is one, otherwise the first.
+    const currentDefaults = proxies.filter((p) => p.isDefault);
+    if (currentDefaults.length > 1) {
+      const keep = currentDefaults.find((p) => p.apiKey) || currentDefaults[0];
+      for (const p of currentDefaults) {
+        if (p.id !== keep.id) await db.put('proxies', { ...p, isDefault: false });
+      }
+    } else if (!currentDefaults.length) {
+      if (!existingInferway) {
+        await db.put('proxies', {
+          ...inferwaySeed,
+          isDefault: true,
+          createdAt: Date.now()
+        });
+      } else if (!existingInferway.isDefault) {
+        existingInferway.isDefault = true;
+        await db.put('proxies', existingInferway);
+      }
     }
   }
 

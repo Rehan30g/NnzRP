@@ -1,6 +1,7 @@
 /* js/services/cardImporter.js - Character Card V2 JSON Importer & Exporter */
 import { BackupService } from './backupService.js';
 import { saveTextFile } from '../utils/nativeExport.js';
+import { normalizeAvatarUrl } from '../utils/sanitize.js';
 
 export class CardImporter {
   /**
@@ -42,7 +43,7 @@ export class CardImporter {
     return {
       name: data.name || 'Unnamed Character',
       tagline: data.creator_notes || data.tagline || 'Custom AI Roleplay Character',
-      avatar: data.avatar || data.image || 'https://api.dicebear.com/7.x/bottts/svg?seed=' + encodeURIComponent(data.name || 'AI'),
+      avatar: normalizeAvatarUrl(data.avatar || data.image || 'https://api.dicebear.com/7.x/bottts/svg?seed=' + encodeURIComponent(data.name || 'AI')),
       description: data.description || '',
       personality: data.personality || '',
       scenario: data.scenario || '',
