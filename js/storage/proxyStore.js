@@ -1,6 +1,7 @@
 /* js/storage/proxyStore.js - Multi-Proxy & API Key Config Storage */
 import { db } from './db.js';
 import { APP_CONFIG } from '../config.js';
+import { isInferwayEndpoint } from '../utils/sanitize.js';
 
 export class ProxyStore {
   static async getAll() {
@@ -13,6 +14,12 @@ export class ProxyStore {
 
   static async getDefault() {
     const all = await this.getAll();
+    // Inferway is the app default. Prefer a proxy pointing at its endpoint
+    // even when a stale seed (OpenRouter / Claude 3.5 Sonnet) still carries
+    // the isDefault flag, so a refresh alone surfaces the right model.
+    const inferway = all.find(p => isInferwayEndpoint(p.baseUrl))
+      || all.find(p => p.id === 'inferway-default');
+    if (inferway) return inferway;
     const def = all.find(p => p.isDefault);
     return def || all[0] || null;
   }

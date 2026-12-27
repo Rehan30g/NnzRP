@@ -39,6 +39,9 @@ import { APP_CONFIG } from '../../config.js';
 // in place) - `null` for providers with no seeded default (Anthropic isn't
 // one of the four DEFAULT_PROXIES entries), which just creates a fresh one.
 const PROVIDER_META = {
+  // Inferway is an OpenAI-compatible endpoint, so it is handled through the
+  // 'custom' provider branch in providerManager.js.
+  inferway: { seedId: 'inferway-default', label: 'Inferway', hint: 'OpenAI-compatible endpoint' },
   openrouter: { seedId: 'openrouter-default', label: 'OpenRouter', hint: 'Multi-model router' },
   gemini: { seedId: 'gemini-default', label: 'Google Gemini', hint: 'generateContent API' },
   openai: { seedId: 'openai-default', label: 'OpenAI Direct', hint: 'Chat Completions API' },
@@ -60,7 +63,7 @@ let activeOverlay = null;
 let state = null;
 
 function presetFor(providerKey) {
-  const meta = PROVIDER_META[providerKey] || PROVIDER_META.openrouter;
+  const meta = PROVIDER_META[providerKey] || PROVIDER_META.inferway;
   const seed = meta.seedId ? APP_CONFIG.DEFAULT_PROXIES.find(p => p.id === meta.seedId) : null;
   return {
     ...meta,
@@ -80,7 +83,7 @@ export async function maybeShowOnboardingWizard() {
 export async function showOnboardingWizard() {
   closeWizard();
 
-  state = { stepIndex: 0, provider: 'openrouter', proxyId: null };
+  state = { stepIndex: 0, provider: 'inferway', proxyId: null };
 
   const overlay = document.createElement('div');
   overlay.className = 'onboarding-overlay';
@@ -290,7 +293,7 @@ async function renderProxyStep(slideEl) {
 }
 
 async function commitProxyStep(slideEl) {
-  const provider = document.getElementById('onboarding-provider').value || 'openrouter';
+  const provider = document.getElementById('onboarding-provider').value || 'inferway';
   const apiKey = slideEl.querySelector('#onboarding-apikey').value.trim();
   const baseUrl = slideEl.querySelector('#onboarding-baseurl').value.trim();
   const meta = PROVIDER_META[provider];
@@ -304,7 +307,7 @@ async function commitProxyStep(slideEl) {
     ...(existing || {}),
     id: existing?.id,
     name: existing?.name || meta.label,
-    provider,
+    provider: provider === 'inferway' ? 'custom' : provider,
     baseUrl: baseUrl || preset.baseUrl,
     apiKey,
     selectedModel: existing?.selectedModel || preset.exampleModel,

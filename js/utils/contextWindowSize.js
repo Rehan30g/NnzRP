@@ -32,7 +32,7 @@ const WINDOW_TABLE = [
   [/mixtral|mistral-large|mistral-small|pixtral/i, 128000],
   [/mistral-7b|mistral-tiny/i, 32000],
   [/deepseek/i, 128000],
-  [/qwen2\.5|qwen3/i, 128000],
+  [/qwen2\.5|qwen3|qwen4/i, 128000],
   [/qwen/i, 32000],
   [/command-r/i, 128000],
   [/grok/i, 128000],
