@@ -159,12 +159,11 @@ export async function initDatabase() {
 
   const proxyCount = await db.count('proxies');
   if (proxyCount === 0) {
-    for (const proxy of APP_CONFIG.DEFAULT_PROXIES) {
-      await db.put('proxies', {
-        ...proxy,
-        createdAt: Date.now()
-      });
-    }
+    // Seed only Inferway as the default; the rest of DEFAULT_PROXIES are
+    // seeded on the next boot via the promotion branch below, so a fresh
+    // install never ends up with two isDefault:true rows.
+    const inferwaySeed = APP_CONFIG.DEFAULT_PROXIES.find((p) => p.id === 'inferway-default');
+    await db.put('proxies', { ...inferwaySeed, isDefault: true, createdAt: Date.now() });
   } else {
     // One-time promotion: Inferway is the app default. Existing installs
     // seeded with OpenRouter as the default keep their API keys/models -
@@ -177,31 +176,34 @@ export async function initDatabase() {
     const existingInferway = proxies.find(
       (p) => p.id === inferwaySeed.id || isInferwayEndpoint(p.baseUrl)
     );
-    const currentDefault = proxies.find((p) => p.isDefault);
-    if (!existingInferway) {
-      // No Inferway proxy yet: demote whatever was flagged before (e.g.
-      // the old OpenRouter / Claude 3.5 Sonnet seed) and insert the
-      // Inferway seed as the new default.
-      if (currentDefault) {
-        currentDefault.isDefault = false;
-        await db.put('proxies', currentDefault);
+    const currentDefaults = proxies.filter((p) => p.isDefault);
+    // Seed any DEFAULT_PROXIES entries that are missing (e.g. the ones the
+    // first-boot Inferway-only seeding skipped), preserving anything the
+    // user already saved. Skip the Inferway seed when an Inferway proxy
+    // already exists under a different id, or it would be duplicated.
+    for (const seed of APP_CONFIG.DEFAULT_PROXIES) {
+      if (seed.id === inferwaySeed.id && existingInferway) continue;
+      if (!proxies.some((p) => p.id === seed.id)) {
+        await db.put('proxies', { ...seed, isDefault: false, createdAt: Date.now() });
       }
+    }
+    // Exactly one proxy may be the default. Promote the Inferway proxy
+    // (inserted above if missing) and demote every other flagged row.
+    if (!existingInferway) {
       await db.put('proxies', {
         ...inferwaySeed,
         isDefault: true,
         createdAt: Date.now()
       });
+    } else if (!existingInferway.isDefault) {
+      existingInferway.isDefault = true;
+      await db.put('proxies', existingInferway);
     }
-    // An Inferway proxy already exists (possibly under a custom id, or
-    // with a key/model the user edited). Promote it in place.
-    if (existingInferway) {
-      if (currentDefault && currentDefault.id !== existingInferway.id) {
-        currentDefault.isDefault = false;
-        await db.put('proxies', currentDefault);
-      }
-      if (!existingInferway.isDefault) {
-        existingInferway.isDefault = true;
-        await db.put('proxies', existingInferway);
+    for (const p of currentDefaults) {
+      if (existingInferway && p.id !== existingInferway.id) {
+        await db.put('proxies', { ...p, isDefault: false });
+      } else if (!existingInferway && p.id !== inferwaySeed.id) {
+        await db.put('proxies', { ...p, isDefault: false });
       }
     }
   }
