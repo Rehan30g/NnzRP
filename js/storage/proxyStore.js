@@ -14,16 +14,18 @@ export class ProxyStore {
 
   static async getDefault() {
     const all = await this.getAll();
-    // Inferway is the app default. Prefer a proxy pointing at its endpoint,
-    // but never let the keyless seed outrank a proxy the user actually set
-    // as default (or configured with an API key). Order matters: explicit
-    // default first, then keyed Inferway proxies, then any Inferway proxy,
-    // then the Inferway seed, then anything flagged default, then first.
+    // An explicit isDefault wins, whoever it is - that is the whole point
+    // of the Activate button / Set as Active Default toggle. Only when no
+    // proxy is flagged do we fall back to preferring Inferway (keyed proxy
+    // first, then the seed) over whatever happens to be first in the store,
+    // so a fresh install never silently lands on OpenRouter / Claude.
+    // If two proxies are flagged (e.g. a seed and a user-made profile),
+    // prefer the keyed one so a usable proxy wins over a keyless seed.
+    const flagged = all.filter(p => p.isDefault);
+    if (flagged.length) return flagged.find(p => p.apiKey) || flagged[0];
     const inferway = all.filter(p => isInferwayEndpoint(p.baseUrl) || p.id === 'inferway-default');
-    return inferway.find(p => p.isDefault)
-      || inferway.find(p => p.apiKey)
+    return inferway.find(p => p.apiKey)
       || inferway[0]
-      || all.find(p => p.isDefault)
       || all[0]
       || null;
   }

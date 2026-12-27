@@ -248,6 +248,21 @@ Why this works: short, casual voice, humor as armor over fear, the body betrayin
       isDefault: true
     },
     {
+      id: 'freellmapi-local',
+      name: 'FreeLLMAPI (Local)',
+      // Self-hosted OpenAI-compatible router (tashfeenahmed/freellmapi)
+      // running on this machine. Non-default on purpose: it needs the
+      // unified key from the dashboard's Keys page, so seeding it as
+      // default would only produce 401s until the user pastes that key.
+      // `auto` lets the router pick the best available free model.
+      provider: 'custom',
+      baseUrl: 'http://127.0.0.1:3001/v1',
+      apiKey: '',
+      selectedModel: 'auto',
+      models: ['auto', 'auto:fast', 'auto:smart', 'claude-opus-4-5', 'claude-sonnet-4-5', 'qwen3.8-27b', 'gpt-oss-120b'],
+      isDefault: false
+    },
+    {
       id: 'openrouter-default',
       name: 'OpenRouter (Claude / GPT)',
       provider: 'openrouter',
