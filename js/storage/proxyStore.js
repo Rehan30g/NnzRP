@@ -14,14 +14,18 @@ export class ProxyStore {
 
   static async getDefault() {
     const all = await this.getAll();
-    // Inferway is the app default. Prefer a proxy pointing at its endpoint
-    // even when a stale seed (OpenRouter / Claude 3.5 Sonnet) still carries
-    // the isDefault flag, so a refresh alone surfaces the right model.
-    const inferway = all.find(p => isInferwayEndpoint(p.baseUrl))
-      || all.find(p => p.id === 'inferway-default');
-    if (inferway) return inferway;
-    const def = all.find(p => p.isDefault);
-    return def || all[0] || null;
+    // Inferway is the app default. Prefer a proxy pointing at its endpoint,
+    // but never let the keyless seed outrank a proxy the user actually set
+    // as default (or configured with an API key). Order matters: explicit
+    // default first, then keyed Inferway proxies, then any Inferway proxy,
+    // then the Inferway seed, then anything flagged default, then first.
+    const inferway = all.filter(p => isInferwayEndpoint(p.baseUrl) || p.id === 'inferway-default');
+    return inferway.find(p => p.isDefault)
+      || inferway.find(p => p.apiKey)
+      || inferway[0]
+      || all.find(p => p.isDefault)
+      || all[0]
+      || null;
   }
 
   static async save(proxyData) {
